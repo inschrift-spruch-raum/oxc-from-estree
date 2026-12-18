@@ -1,17 +1,25 @@
 [package]
 name = "oxc-from-estree"
 version = "0.1.0"
-description = "ESTree converted to Oxc AST"
+description = "Convert Oxc ESTree objects to Oxc AST"
 edition = "2024"
+readme = "README.md"
 rust-version = "1.97"
 authors = ["inschrift.spruch.raum <inschrift.spruch.raum@outlook.com>"]
 license = "MIT"
 repository = "https://github.com/inschrift-spruch-raum/oxc-from-estree"
 homepage = "https://github.com/inschrift-spruch-raum/oxc-from-estree"
 publish = true
+include = ["/README.md", "/src/lib.rs"]
 
 [lints.clippy]
 all = "warn"
 pedantic = "warn"
 
 [dependencies]
+napi = "=3.17.0"
+oxc_allocator = "=0.156.0"
+oxc_ast = "=0.156.0"
+oxc_span = "=0.156.0"
+oxc_str = "=0.156.0"
+oxc_syntax = "=0.156.0"

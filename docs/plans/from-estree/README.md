@@ -1,5 +1,7 @@
 # JS ESTree → Oxc AST 实施计划
 
+实际实现以 `implement-direct-estree` 为蓝本，集中在[库源码](../../../src/lib.rs)。W3 的字段分派和节点构造由该文件承载。当前入口、支持版本和调用示例见[使用说明](../../../README.md)。
+
 用户目标 R1 来自“本项目希望实现 JS ESTree → Oxc AST”。方向与 [Cargo 包说明](../../../Cargo.toml) 一致。本计划把输入限定为 W1 锁定版本 Oxc `oxc-parser` 公共 JS API 生成的 ESTree `Program` 对象；不承诺兼容其他 ESTree 生产者。R2 至 R4 是落实目标的设计选择。
 
 |编号|交付结果|
