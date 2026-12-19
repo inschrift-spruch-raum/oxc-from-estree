@@ -1,25 +1,24 @@
-# T01 基线与候选选择
+# T01 基线与完整验证复现
 
-**覆盖要求**：A1–A6 作为全计划基线。
+**覆盖要求**：A1、A2、A5、A6、A8。**依赖**：无。
 
 ## 交付物
 
-- 记录 `src/lib.rs` 的职责簇、函数调用方向、共享 Context 字段和 Oxc 输入/输出不变量。
-- 用当前 Node-API harness 取得一个 JS module 和一个 TSX 代表性 happy path，保存可比较的 semantic/codegen/reparse 基线；其余边界仍使用临时样例。
-- 计算当前有效测试代码占比，声明 unstable 阶段的保留范围。
-- 让用户在四个候选中选择第一个深模块；把选择和影响写入 [decisions.md](../design/decisions.md)。
+- 记录迁移前 crate-root Rust API、Node-API 导出/参数/同步行为、arena 和 Oxc 输入契约。
+- 固定一个代表性 JS module 和一个 TSX happy path 的 semantic/codegen/reparse 基线，并保存可重复的临时 Node-API harness 入口；完整边界矩阵也要能在迁移后重放。
+- 记录现有 170 个函数簇、超长 `read_statement_inner`/`read_class`/`read_ts_type_object` 的拆分约束和当前 Cargo package allowlist。
+- 按测试政策确认 retained suite 只保留 JS/TSX happy path；完整 required verification 不因该预算而删除。
 
-## 依赖与设计链接
+## 设计链接
 
-- 无实现依赖；阅读 [architecture](../design/architecture.md)、[decisions](../design/decisions.md) 和既有 [contracts](../../from-estree/design/contracts.md)。
-- 不在此任务定义具体新 interface；只冻结外部 seam 和行为基线。
+- [current architecture](../design/architecture.md)、[topology](../design/topology.md)、[decisions](../design/decisions.md)、既有 [contracts](../../from-estree/design/contracts.md)。
 
 ## 局部验收
 
-- 两个代表性输入通过现有语义、代码生成和重解析比较。
-- 基线中明确记录 `sourceType`、range、comments、hashbang、arena 和 Node-API handle 的行为。
-- 选择结果能决定 T02–T05 的实际实施顺序；若用户暂不选择，后续实现任务暂停，不修改产品代码。
+- 迁移前后可用同一输入重现 API、AST、semantic、codegen/reparse 和错误行为比较。
+- 记录的命令和版本足以让 T06 重跑，而不是只保留口头结果。
+- retained test-code ratio 和 300 行物理行数规则分别记录，不能混为一个预算。
 
-## 保留测试范围与风险
+## 风险
 
-只保留 JS 与 TSX 两个公开 seam happy paths。临时验证可覆盖边界，但不进入 retained suite。主要风险是基线不完整导致后续把行为变化误判成重构；用同版 Oxc parser 和现有独立 shim 降低风险。
+如果基线只覆盖成功路径，整体迁移后可能把 source/comment 或 error-path 变化误判为重构差异；用现有临时 harness 重放完整已验证矩阵。

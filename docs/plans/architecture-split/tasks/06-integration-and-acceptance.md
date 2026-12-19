@@ -1,32 +1,28 @@
-# T06 集成、归档与最终验收
+# T06 一次整体集成、cutover 与最终验收
 
-**覆盖要求**：A1–A6。**依赖**：T01–T05 中实际选择和实施的轨道。
+**覆盖要求**：A1–A8。**依赖**：T01–T05 全部完成；这是唯一允许把拆分结果集成/发布的任务。
 
 ## 交付物
 
-- 保持 `from_estree`、`Options`、Cargo 依赖和 README 调用示例的外部兼容；公开入口只做 orchestration，不泄漏 private module。
-- 清理搬迁后的重复 helper、死分支和临时 seam；确认模块依赖方向没有循环泄漏。
-- 更新架构计划、既有 from-estree 文档中受影响的链接和术语；不保留两份互相冲突的完整计划。
-- 重新打包 Cargo crate，确认 test-only Node shim、临时 fixture 和架构 HTML 报告不进入发布归档。
+- 在同一 migration/cutover 中合并 source/input、语句、类、模块、表达式、字面量、JSX 和 TypeScript 全部目标 module；不发布部分拆分状态。
+- 保持 crate-root `from_estree`、`Options`、Node-API 调用、错误传播和 Oxc 语义完全兼容；清理重复 helper、死分支和临时 adapter。
+- 更新 Cargo include 为全部新 Rust 源码，并用 package list/解包验证没有漏文件或纳入临时 harness。
+- 运行代码文件物理行数 checker，确认每个产品/测试/生成/build 代码文件≤300行；运行 rustfmt 后再次检查。
 
-## 设计链接与验收入口
+## 设计链接
 
-- 以 [architecture](../design/architecture.md)、[decisions](../design/decisions.md)、既有 [contracts](../../from-estree/design/contracts.md) 和[总体验收](../acceptance.md)为准。
-- 最终检查至少覆盖 Rust 1.97、稳定版 Rust、fmt、check、Clippy、doc、package 和 git diff check；Node 侧用同版 Oxc parser 的 JS/JSX/TS/TSX/d.ts 代表性对象验证。
+- [topology](../design/topology.md)、[decisions](../design/decisions.md)、[architecture](../design/architecture.md)、[acceptance](../acceptance.md)。
+- 既有 [from-estree contracts](../../from-estree/design/contracts.md) 和 [data](../../from-estree/design/data.md) 继续约束外部和 AST 语义。
 
-## 集成验收
+## 最终验收
 
-- 公开入口输入真实 Oxc Program、comments 和 sourceText 时，semantic/codegen/reparse 与拆分前基线一致。
-- 无 source、hashbang duplicate comment、UTF-16/UTF-8、BigInt、RegExp、elision、CommonJS、TS directive、JSX roles 和对象编辑行为不回归。
-- 结构错误和资源上限仍返回路径诊断；N-API 访问异常不被吞掉；arena 和 handle 生命周期没有跨 callback 泄漏。
-- 归档只包含产品所需文件，单一公开入口仍可由独立消费者使用。
-
-## 保留测试与临时验证
-
-保留代表性 JS module 和 TSX happy paths；使用临时 harness 完成错误、边界、循环、性能和字段故障注入。若未来项目进入 stable 阶段，再按同一全项目测试预算为明确风险增加少量回归用例。
+- 完整 Node/Oxc 矩阵：JS、JSX、TS、TSX、d.ts、CommonJS，semantic、codegen、重解析、对象编辑、source omission、hashbang/comment、UTF-16/UTF-8、BigInt、RegExp、Infinity、elision、directive、import attributes/phase、JSX roles、TS declarations，以及错误/循环/预算/getter 异常。
+- Rust 1.97.0 与已验证 stable 1.100.0 执行 offline locked check；fmt、Clippy、doc、package、package list 和 `git diff --check` 全通过。
+- API diff 检查 crate-root public Rust interface、Node-API export/参数/同步方式/错误传播；无 JSON/Serde/拥有型 ESTree mirror。
+- retained suite 仅包含代表性 JS module 与 TSX happy path；完整边界和错误验证以临时 harness/直接检查完成并移除超范围材料。
 
 ## 风险处置
 
-- 行为差异：以拆分前 Node/Oxc 基线逐阶段比较，发现差异时回退最近一个 module 拆分。
-- lifetime/arena 差异：禁止把 N-API handle 放进长期 AST 或异步任务；让编译器和同步 shim 同时验证。
-- 过度拆分：使用 deletion test 和 interface-as-test-surface gate；不能证明 depth 的 module 不落地。
+- 任何行为差异以 T01 基线定位并回退整个未验收 cutover，不接受局部“近似通过”。
+- 任何文件>300行、公开 API diff、Cargo 漏包、semantic/codegen/reparse 差异或 handle/arena 生命周期问题都阻止完成。
+- Clippy warning 可记录但不能替代成功验收；当前基线的 pedantic/style warning 不得被误报为失败或成功。

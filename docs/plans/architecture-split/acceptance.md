@@ -1,34 +1,49 @@
 # 总体验收
 
-本文件把原始要求映射到拆分任务。通过所有 task 的局部验收仍不等于完成；必须完成本表的最终集成检查。
+完成所有职责切片并集成后，执行本文件的全量验收。长期 retained test 与本次必须通过的完整验证矩阵是两项不同要求。
 
 ## 要求覆盖
 
 | 要求 | 任务 | 总体验收证据 |
 | --- | --- | --- |
-| A1 Oxc-only 输入 | T01–T06 | 同版 `oxc-parser 0.156.0` 真实 Program object 直入；不接收其他 producer 作为承诺范围 |
-| A2 单一公开入口与生命周期 | T01、T06 | 独立 Node-API callback 仍调用 `from_estree`，AST 只在调用方 arena 有效期内使用 |
-| A3 删除通用 ESTree/JSON 路径 | T02、T03、T06 | 源码检查无 serde/json/整树 mirror；输入字段仍直接读取并构造 Oxc AST |
-| A4 source/metadata 语义 | T02、T06 | UTF-16/UTF-8、range、source omission、comments、hashbang、directives、raw 和对象编辑场景不回归 |
-| A5 语言覆盖 | T04、T05、T06 | JS、JSX、TS、TSX、d.ts、CommonJS 通过 semantic、codegen 和同版重解析 |
-| A6 架构质量 | T01–T06 | 候选 module 通过 deletion test；interface 小于 implementation；测试通过 seam；没有假想第二 adapter |
+| A1 Oxc-only 输入 | T01–T06 | 真实 `oxc-parser 0.156.0` Program object 原样进入现有 crate-root 转换接口，无其他 producer 承诺 |
+| A2 Rust/Node-API API 不变 | T01、T02、T06 | 编译级 public signature/path diff；N-API 名称/参数/同步调用与错误传播验证 |
+| A3 所有职责一次迁移 | T02–T06 | 全部目标 module 同一整体迁移，无单候选 partial delivery |
+| A4 每个产品代码文件 ≤300 行 | T02–T06 | 行数 checker 扫描提交代码文件；含格式化后空行、注释、测试和生成代码，最大值≤300 |
+| A5 不回归 Oxc 输出/语义 | T03–T06 | JS/JSX/TS/TSX/d.ts/CommonJS AST、semantic、codegen/reparse 与基线等价 |
+| A6 source/span/comment/raw contract | T03、T06 | UTF-16/UTF-8、range、source omission、comments、hashbang、directives、raw、对象编辑行为与基线一致 |
+| A7 无通用 ESTree/JSON 路径 | T03–T05 | 源码审查确认直接读 Node-API handles 并在调用方 arena 构造 Oxc AST |
+| A8 全量测试和工具检查 | T01、T06 | 完整临时 Node harness、Rust 1.97/stable、fmt/check/clippy/doc/package 全部通过 |
 
-## 架构验收
+## 完整迁移验收
 
-- 每个实际落地的 module 都有一个明确 interface，caller 不需要知道其全部 implementation 细节。
-- source 和 input 的规则具有 locality：同一类错误只需在一个 module 修复。
-- expression、TS、JSX 的拆分提供 leverage：多个 caller 复用同一 conversion 规则，而不是复制字段传递。
-- 若某个候选只导致文件移动或参数转发，记录为不落地；不能用目录数量冒充 depth。
-- 新增内部 seam 的测试只断言可观察 Oxc AST、semantic、codegen 或诊断结果，不测试内部函数名称。
+### API 不变
 
-## 行为与兼容验收
+- 对比迁移前后 crate-root Rust 公共 API，包括 `from_estree`、`Options` 和所有导出的类型路径、可见性、参数/返回签名。
+- 独立 Node shim 调用原导出，核对 export 名、参数顺序、同步回调和错误传播；不得新增 wrapper 来掩盖变化。
+- 对同一 Oxc 输入对比输出 AST 角色、semantic analysis、codegen、重解析结果以及 span、comments、hashbang、trivia 行为。
 
-1. 从同一版 Oxc parser 获得代表性 JS module 和 TSX object，传入 `program`、comments、sourceText，比较拆分前后 AST 角色和生成代码。
-2. 临时验证 source omission、hashbang duplicate comment、CRLF/emoji、孤立代理项、range mismatch、BigInt、RegExp、elision、CommonJS、TS directive 和 JSX role。
-3. 对故障注入验证缺字段、错误 ValueType、sparse hole、循环引用、深度/节点预算和 N-API getter 异常路径。
-4. 用 Rust 1.97 和可用稳定版执行 fmt、check、Clippy、doc、package；检查 package 内容没有 test-only shim 和临时报告。
-5. 检查公开 README、既有 from-estree 文档和新计划链接无断链，且没有两个相互冲突的权威架构计划。
+### Oxc/Node 验证矩阵
 
-## 测试政策
+使用 `oxc-parser` 与 `@oxc-project/types` 0.156.0 产生对象，Node.js 24.x / Node-API shim 验证：
 
-代码阶段按 unstable 处理。retained suite 只保留公开 seam 的 JS 与 TSX happy paths；完整要求的错误和边界验证可用临时检查。有效测试代码比例以全项目 T/(P+T) 计算，理想不超过 15%，硬上限 30%。
+- JS、JSX、TS、TSX、`.d.ts` 和 CommonJS top-level return。
+- Oxc semantic analysis、codegen、生成代码重解析和 AST 结构比较。
+- 修改 AST object 后输出以对象为权威；无 source、comments/hashbang 去重、UTF-16→UTF-8、range 校验和孤立代理项。
+- BigInt、原生与非法 RegExp、Infinity、数组 null elision、directive/null、import/export attributes/phase。
+- JSX intrinsic/reference/this roles、nested member/attribute/child；TS ambient/global/module/type/signature/declaration。
+- 缺字段/错误类型/sparse hole/cycle/节点与递归上限/Node-API getter 异常；嵌套表达式深度 80、240、520。
+- JS/TSX happy paths 作为 retained suite；其他重场景通过同版 Oxc 临时 harness 重放，验证后不留下超范围 retained tests。
+
+### Rust、Cargo 与发布验证
+
+- Rust 1.97.0 与已验证的 stable 1.100.0 均通过 offline locked check；另运行 fmt、Clippy、doc。
+- `cargo package --list` 包含所有 `src/**/*.rs` module；不包含临时 Node shim/harness 或构建产物。实际 crate package 后自校验成功。
+- 运行 `git diff --check`；对所有纳入仓库的产品代码文件按物理行数扫描，每个文件≤300行。
+- 如果 Clippy 仍有 warning，记录它们但不得掩盖编译/测试失败；当前实现已知有约 159 项 pedantic/style warnings，达到退出成功不代表 API/行为验证可省略。
+
+## Architecture 与测试政策
+
+- 每个 module 有一个 private interface，调用者不暴露内部实现细节；source/input 规则具 locality，expression/TS/JSX 规则具有 leverage。
+- 每个 module 通过 deletion test；只移动代码、只拆目录而复杂知识仍泄漏的拆分不通过。
+- Retained tests 仅保留 JS/TSX happy path；错误和边界检查使用全量临时 harness。test-code ratio 仍按有效源码行计数，与 300 物理行限制分开计算。

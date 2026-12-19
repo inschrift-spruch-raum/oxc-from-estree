@@ -1,29 +1,31 @@
-# 决策与未决选择
+# 已确认决策与实施责任
 
-## D1：先做 source / position / comment（推荐，待用户选择）
+以下决策由用户在 grilling 中确认；这些是本计划的硬约束，不是待回答问题。
 
-- **状态**：推荐，等待用户从四个候选中选择。
-- **依据**：它被入口、literal、module、comments 和 trivia 同时使用；删除后复杂度会扩散到几十个 reader，deletion test 为真。
-- **影响**：若用户选择其他候选，T01 仍先建立基线，后续任务只改变顺序；A1–A6 不被缩减。
+## D1：四个候选是一个完整范围，不设先后优先级
 
-## D2：保留单一外部 seam
+source/position/comments、N-API input/validation、expression/literal、TypeScript/JSX 全部进入同一个完整 plan 和一次整体迁移。可以说明真实编译/递归依赖，但不得把某一候选列为先行交付或要求用户选一个。
 
-- `from_estree` 继续是调用方使用的唯一转换 interface；内部拆分不能要求调用方知道新 module。
-- `Options`、arena 生命周期、同步 Node-API handles 和 Oxc-only 输入仍由既有 from-estree 契约定义。
-- 这是兼容性决策，不是为每个内部 module 复制公开入口。
+## D2：内部多文件，外部 API 完全不变
 
-## D3：先做内部 seam，不提前抽象第二个 adapter
+Rust 公共 interface（`from_estree`、`Options`、公开类型路径、参数、返回值、可见性）、Node-API 导出名/形参顺序/同步语义/错误传播，以及输出 Oxc AST、semantic、codegen/reparse、span/comment 的可观察结果全部保持。允许新增 private Rust modules；原有单文件硬约束已由此计划明确放宽。
 
-当前实证只有 Node-API adapter。纯 Rust fake、浏览器/WASM runtime 和其他 ESTree producer 都没有被用户要求，也没有第二个真实 adapter。因此 input module 的 seam 先保持 private；只有出现第二个 adapter 或明确需求，才重新评估公开 interface。
+## D3：完整设计冻结后一次整体迁移
 
-## D4：按依赖顺序拆，不按文件大小拆
+迁移开始前完成全目标目录、文件职责、递归/Context seam、每文件行预算、Cargo include 清单和测试入口设计。随后以同一 migration/cutover 完成全部模块；可按职责并行实现和检查，但不能把部分拆分作为独立交付或把其他候选延期。
 
-source/position 规则决定 raw 和 span；input 规则决定动态句柄和错误；expression 依赖前两者；TS/JSX 又依赖 expression。把 TS/JSX 先搬出去会产生 shallow module，把 Program 单独搬出去会重复 Context 传递，所以采用 T02 → T03 → T04 → T05 的实现顺序。
+## D4：每个提交的产品代码文件最多 300 行
 
-## D5：测试代码预算遵循 unstable policy
+包含产品 Rust 源码、提交的测试/测试辅助代码、build scripts 和生成源码。采用物理行数口径（空行与注释计入），300 为硬上限、250 为推荐目标。README、计划 Markdown、Cargo.toml/Cargo.lock 等非代码文件不计。行数检查本身若提交，也属于代码文件并受同一限制。
 
-保留测试只占代表性 Oxc object happy paths；错误、边界和故障注入仍是验收要求，但使用临时 harness/直接检查。总有效测试代码优先不超过 15%，绝不超过 30%。不以移动测试文件或压缩代码规避预算。
+## D5：测试保留范围小，验收覆盖完整
 
-## 需要用户选择的事项
+长期保留的自动化测试只保留代表性 Oxc JS module 和 TSX happy paths。整体迁移后仍须运行当前完整 JS/JSX/TS/TSX/d.ts/CommonJS、semantic/codegen/reparse、boundary/error harness 和 Rust fmt/check/clippy/doc/package/stable 检查。不能以 unstable test policy 缩减 required behavior 的验证。
 
-用户只需要选择首先探索的候选：source/position/comment、N-API input/validation、expression/literal 或 TS/JSX。选择后再通过 grilling 确认具体 interface、private seam、替换顺序和哪些旧测试删除；在此之前本计划不把候选 interface 当作既定事实。
+## D6：内部拓扑由实施者负责
+
+用户不指定文件拓扑。实施者按 [topology](topology.md) 的目标职责、deletion test、递归依赖和 300 行限额选择 private helper 落点；无需把命名、Context 分片和每个函数分派再次交给用户。若实际实现暴露当前设计中无法满足的 API/行数/测试要求，应在实现前报告具体冲突，不默默变更约束。
+
+## 未决事项
+
+没有计划级用户决策待确认。具体内部 helper 归属是实现细节，由 T02/T03–T05 按已确认目标和验收门槛完成。
