@@ -10,7 +10,7 @@ license = "MIT"
 repository = "https://github.com/inschrift-spruch-raum/oxc-from-estree"
 homepage = "https://github.com/inschrift-spruch-raum/oxc-from-estree"
 publish = true
-include = ["/README.md", "/src/lib.rs"]
+include = ["/README.md", "/src/**/*.rs"]
 
 [lints.clippy]
 all = "warn"
