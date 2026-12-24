@@ -2,20 +2,22 @@
 
 将 `oxc-parser` 0.156.0 生成的 ESTree `Program` 对象转换为同版 Rust Oxc AST。Rust 同步读取 Node-API 对象句柄，直接在调用方的 arena 中构造 `oxc_ast::ast::Program`。转换器集中在 [`src/lib.rs`](src/lib.rs)。
 
-## 调用
+## Node.js 示例
 
-在 JavaScript 中从默认解析路径取得 `program`。`comments` 取自同一次解析，`sourceText` 是传给解析器的原始字符串。示例中的 `addon` 由调用方使用下方 Rust 接口构建。
+[`examples/node-addon`](examples/node-addon) 是一个完整的 napi-rs addon。它用 `oxc-parser` 解析源码，把同一次解析产生的 `program`、`comments` 和原始 `sourceText` 传给 `from_estree`，再用 `oxc_codegen` 输出代码。
 
-```js
-import { parseSync } from "oxc-parser";
+在仓库根目录运行：
 
-const sourceText = "export const answer = 42;";
-const { program, comments, errors } = parseSync("example.mjs", sourceText);
-if (errors.length) throw new Error(errors[0].message);
-const code = addon.generate(program, comments, sourceText);
+```sh
+cd examples/node-addon
+npm ci
+npm run build
+npm start
 ```
 
-在调用方的同步 napi-rs addon 中，把对象句柄交给 `from_estree`。以下示例使用与 `oxc_ast` 同版的 `oxc_codegen`。
+输出应为 `export const answer = 42;`。完整的可运行工程在仓库的 [`examples/node-addon`](examples/node-addon) 中。
+
+N-API addon 的 Rust 入口：
 
 ```rust
 use napi::{Env, bindgen_prelude::{Array, Object, Result, Utf16String}};
@@ -24,15 +26,33 @@ use oxc_allocator::Allocator;
 use oxc_codegen::Codegen;
 use oxc_from_estree::{Options, from_estree};
 
-#[napi]
+#[napi(js_name = "generate")]
 pub fn generate(
     env: Env, program: Object, comments: Option<Array>, source_text: Option<Utf16String>,
 ) -> Result<String> {
     let arena = Allocator::default();
-    let ast = from_estree(&env, program, comments, source_text, &arena, &Options::default())?;
+    let ast = from_estree(
+        &env, program, comments, source_text, &arena, &Options::default(),
+    )?;
     Ok(Codegen::new().build(&ast).code)
 }
 ```
+
+Node.js 调用端：
+
+```js
+import { createRequire } from "node:module";
+import { parseSync } from "oxc-parser";
+
+const require = createRequire(import.meta.url);
+const addon = require("./oxc_from_estree_example.node");
+const sourceText = "export const answer = 42;";
+const { program, comments, errors } = parseSync("example.mjs", sourceText);
+if (errors.length > 0) throw new Error(errors[0].message);
+console.log(addon.generate(program, comments, sourceText));
+```
+
+`oxc-parser`、`oxc_allocator`、`oxc_ast` 和 `oxc_codegen` 应使用匹配的 Oxc 版本。示例使用 Oxc 0.156.0。
 
 ## 输入契约
 

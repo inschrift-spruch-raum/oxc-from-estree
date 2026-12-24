@@ -1,0 +1,12 @@
+{
+  "name": "oxc-from-estree-node-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node ./build.mjs",
+    "start": "node ./example.mjs"
+  },
+  "dependencies": {
+    "oxc-parser": "0.156.0"
+  }
+}
