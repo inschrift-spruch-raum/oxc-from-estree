@@ -1,0 +1,34 @@
+{
+  "name": "oxc-from-estree-wasm-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:wasm": "napi build --manifest-path Cargo.toml --target wasm32-wasip1 --platform --release --output-dir wasm",
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@oxc-parser/binding-wasm32-wasip1": "0.156.0",
+    "oxc-parser": "0.156.0"
+  },
+  "devDependencies": {
+    "@emnapi/core": "2.0.0-beta.3",
+    "@emnapi/runtime": "2.0.0-beta.3",
+    "@napi-rs/cli": "3.10.8",
+    "@napi-rs/wasm-runtime": "1.2.7",
+    "emnapi": "2.0.0-beta.3",
+    "vite": "6.4.6"
+  },
+  "napi": {
+    "binaryName": "oxc_from_estree_wasm_example",
+    "packageName": "oxc-from-estree-wasm-example-wasi",
+    "targets": ["wasm32-wasip1"],
+    "wasm": {
+      "browser": {
+        "fs": false,
+        "asyncInit": false,
+        "buffer": false
+      }
+    }
+  }
+}

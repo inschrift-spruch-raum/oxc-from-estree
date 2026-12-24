@@ -54,6 +54,26 @@ console.log(addon.generate(program, comments, sourceText));
 
 `oxc-parser`、`oxc_allocator`、`oxc_ast` 和 `oxc_codegen` 应使用匹配的 Oxc 版本。示例使用 Oxc 0.156.0。
 
+## 浏览器 WASM 示例
+
+[`examples/wasm`](examples/wasm) 是独立的浏览器示例，演示完整的 `oxc-parser` → `oxc-from-estree` → `oxc_codegen` 流程：官方 parser WASM 生成 ESTree `Program`，然后由 napi-rs 编译成 `wasm32-wasip1` 的转换器通过 emnapi 在浏览器调用。两个模块直接传递 JS AST 对象。
+
+从仓库根目录运行：
+
+```sh
+cd examples/wasm
+rustup target add wasm32-wasip1
+npm ci
+npm run build:wasm
+npm run dev
+```
+
+打开 `http://127.0.0.1:4173`，编辑 JavaScript 后点“解析并转换”。如修改了 `vite.config.js`，先停止并重启 `npm run dev`，让 Vite 重新读取配置。示例会把 WASI 初始化错误显示在页面中。
+
+要生成静态浏览器 bundle，在 `examples/wasm` 目录运行 `npm run build`；文件会生成到 `examples/wasm/dist`。
+
+浏览器示例使用普通 `parseSync`；`experimentalRawTransfer` 不支持浏览器环境。
+
 ## 输入契约
 
 - 输入以 Oxc 0.156.0 公共解析器默认路径生成的对象字段为准。JS 对象只在同步调用中读取，返回的 AST 借用 Rust arena。

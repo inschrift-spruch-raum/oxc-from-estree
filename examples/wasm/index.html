@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="/style.css" />
+    <title>Oxc ESTree to AST · WASM</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="eyebrow">OXC · WEBASSEMBLY</p>
+        <h1>ESTree 转换示例</h1>
+        <p class="intro">Oxc parser 在浏览器 WASM 中解析源码，再由 napi-rs WASI addon 转换 AST 并生成代码。</p>
+      </header>
+      <label for="source">输入 JavaScript</label>
+      <textarea id="source" spellcheck="false">// parsed and converted in WebAssembly
+export const answer = 6 * 7;</textarea>
+      <div class="actions">
+      <button id="convert" type="button" disabled>解析并转换</button>
+        <span id="status" role="status">正在加载 WASM…</span>
+      </div>
+      <label for="result">生成结果</label>
+      <pre id="result" aria-live="polite"></pre>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
