@@ -76,9 +76,22 @@ pub(in crate::convert) fn read_ts_module_declaration<'js, 'a>(
         context.enter(id_value, options.max_nodes, &id_path)?;
         let id = read_string_literal_object(&id_obj, builder, positions, &id_path);
         context.leave();
+        let id = id?;
+        let attributes_value: Unknown<'js> = obj.get_named_property("attributes")?;
+        let attributes = if matches!(
+            attributes_value.get_type()?,
+            ValueType::Null | ValueType::Undefined
+        ) {
+            None
+        } else {
+            read_module_attributes(
+                obj, span, id.span, builder, options, positions, context, path,
+            )?
+        };
         return Ok(Statement::new_ts_external_module_declaration(
             span,
-            id?,
+            id,
+            attributes,
             body.map(|body| oxc_allocator::Box::new_in(body, builder)),
             declare,
             builder,

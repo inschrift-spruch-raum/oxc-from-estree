@@ -3,6 +3,7 @@ name = "oxc-from-estree-wasm-example"
 version = "0.1.0"
 description = "Browser WASM example for oxc-from-estree"
 edition = "2024"
+rust-version = "1.98"
 license = "MIT"
 publish = false
 
@@ -14,8 +15,8 @@ name = "oxc_from_estree_wasm_example"
 napi = "=3.17.0"
 napi-derive = "=3.9.0"
 oxc-from-estree = { path = "../.." }
-oxc_allocator = "=0.156.0"
-oxc_codegen = "=0.156.0"
+oxc_allocator = "=0.164.0"
+oxc_codegen = "=0.164.0"
 
 [build-dependencies]
 napi-build = "=2.8.0"

@@ -163,6 +163,7 @@ pub(in crate::convert) fn read_label<'js, 'a>(
     let label = cast_object(value, &label_path)?;
     let span = read_span(&label, &label_path, positions)?;
     let name = read_required_string(&label, "name", &label_path)?;
+    // The builder assigns a unique NodeId; semantic analysis resolves `label_id`.
     Ok(Some(LabelIdentifier::new(
         span,
         builder.allocator().alloc_str(&name),

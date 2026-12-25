@@ -94,6 +94,7 @@ pub(in crate::convert) fn read_binding_pattern_object<'js, 'a>(
                 )));
             }
             let mut elements = ArenaVec::new_in(builder);
+            let mut element_spans = Vec::new();
             let mut rest = None;
             for index in 0..items.len() {
                 let item_path = format!("{path}.elements[{index}]");
@@ -106,7 +107,8 @@ pub(in crate::convert) fn read_binding_pattern_object<'js, 'a>(
                     napi::Error::from_reason(format!("{item_path}: missing element"))
                 })?;
                 if item.get_type()? == ValueType::Null {
-                    elements.push(None);
+                    element_spans.push(None);
+                    elements.push(ArrayPatternElement::new_elision(Span::empty(0), builder));
                     continue;
                 }
                 let item_obj = cast_object(item, &item_path)?;
@@ -129,12 +131,17 @@ pub(in crate::convert) fn read_binding_pattern_object<'js, 'a>(
                             depth + 1,
                             &format!("{item_path}.argument"),
                         )?;
-                        Ok::<_, napi::Error>(BindingRestElement::boxed(rspan, arg, builder))
+                        Ok::<_, napi::Error>((
+                            rspan,
+                            BindingRestElement::boxed(rspan, arg, builder),
+                        ))
                     })();
                     context.leave();
-                    rest = Some(result?);
+                    let (rspan, rest_element) = result?;
+                    element_spans.push(Some(rspan));
+                    rest = Some(rest_element);
                 } else {
-                    elements.push(Some(read_binding_pattern(
+                    let pattern = read_binding_pattern(
                         item,
                         builder,
                         options,
@@ -142,7 +149,20 @@ pub(in crate::convert) fn read_binding_pattern_object<'js, 'a>(
                         context,
                         depth + 1,
                         &item_path,
-                    )?));
+                    )?;
+                    element_spans.push(Some(pattern.span()));
+                    elements.push(ArrayPatternElement::from(pattern));
+                }
+            }
+            if element_spans.iter().any(Option::is_none) {
+                if let Some(positions) = positions {
+                    for (index, elision_span) in
+                        positions.array_elision_spans(span, &element_spans, path)?
+                    {
+                        if let ArrayPatternElement::Elision(elision) = &mut elements[index] {
+                            elision.span = elision_span;
+                        }
+                    }
                 }
             }
             Ok(BindingPattern::new_array_pattern(
@@ -212,7 +232,6 @@ pub(in crate::convert) fn read_binding_pattern_object<'js, 'a>(
                         key,
                         value,
                         item_obj.get::<bool>("shorthand")?.unwrap_or(false),
-                        item_obj.get::<bool>("computed")?.unwrap_or(false),
                         builder,
                     ));
                 } else {

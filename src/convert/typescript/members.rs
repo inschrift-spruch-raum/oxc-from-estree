@@ -16,7 +16,7 @@ pub(in crate::convert) fn read_ts_member<'js, 'a>(
     let span = read_span(&obj, path, positions)?;
     match read_required_string(&obj, "type", path)?.as_str() {
         "TSPropertySignature" => {
-            let (key, computed) =
+            let key =
                 read_ts_signature_key(&obj, builder, options, positions, context, depth, path)?;
             let annotation = read_ts_annotation(
                 obj.get_named_property("typeAnnotation")?,
@@ -29,7 +29,6 @@ pub(in crate::convert) fn read_ts_member<'js, 'a>(
             )?;
             Ok(TSSignature::new_ts_property_signature(
                 span,
-                computed,
                 obj.get::<bool>("optional")?.unwrap_or(false),
                 obj.get::<bool>("readonly")?.unwrap_or(false),
                 key,
@@ -162,12 +161,11 @@ pub(in crate::convert) fn read_ts_member<'js, 'a>(
                         )));
                     }
                 };
-                let (key, computed) =
+                let key =
                     read_ts_signature_key(&obj, builder, options, positions, context, depth, path)?;
                 Ok(TSSignature::new_ts_method_signature(
                     span,
                     key,
-                    computed,
                     obj.get::<bool>("optional")?.unwrap_or(false),
                     method_kind,
                     type_parameters,
@@ -195,7 +193,7 @@ pub(in crate::convert) fn read_ts_member<'js, 'a>(
 pub(in crate::convert) fn read_ts_signature_key<'js, 'a>(
     obj: &Object<'js>, builder: &AstBuilder<'a>, options: &Options, positions: Option<&Positions>,
     context: &mut Context<'js>, depth: usize, path: &str,
-) -> napi::Result<(PropertyKey<'a>, bool)> {
+) -> napi::Result<PropertyKey<'a>> {
     let computed = obj.get::<bool>("computed")?.unwrap_or(false);
     let key_value = obj.get_named_property("key")?;
     let key_path = format!("{path}.key");
@@ -220,5 +218,5 @@ pub(in crate::convert) fn read_ts_signature_key<'js, 'a>(
             &key_path,
         )?
     };
-    Ok((key, computed))
+    Ok(key)
 }

@@ -1,6 +1,6 @@
 use oxc_span::SourceType;
 
-/// Language mode and traversal limits for an Oxc 0.156.0 `ESTree` program.
+/// Language mode and traversal limits for an Oxc 0.164.0 `ESTree` program.
 #[derive(Debug, Clone, Copy)]
 pub struct Options {
     /// The language, JSX, and declaration flags used by the Oxc parser. An unambiguous

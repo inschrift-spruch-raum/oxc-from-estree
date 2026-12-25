@@ -6,7 +6,7 @@ use crate::convert::prelude::*;
 pub(in crate::convert) fn read_numeric_raw<'js, 'a>(
     obj: &Object<'js>, span: Span, value: f64, builder: &AstBuilder<'a>,
     positions: Option<&Positions>, path: &str,
-) -> napi::Result<(Option<Str<'a>>, NumberBase)> {
+) -> napi::Result<Option<Str<'a>>> {
     let explicit = obj.get::<String>("raw")?;
     let source = positions.and_then(|positions| {
         positions
@@ -15,11 +15,11 @@ pub(in crate::convert) fn read_numeric_raw<'js, 'a>(
             .filter(|text| !text.is_empty())
     });
     let Some(raw) = explicit.as_deref().or(source) else {
-        return Ok((None, NumberBase::Decimal));
+        return Ok(None);
     };
-    if let Some((parsed, base)) = parse_numeric_spelling(raw) {
+    if let Some(parsed) = parse_numeric_spelling(raw) {
         if parsed.to_bits() == value.to_bits() {
-            return Ok((Some(Str::from_str_in(raw, builder)), base));
+            return Ok(Some(Str::from_str_in(raw, builder)));
         }
     }
     if explicit.is_some() {
@@ -27,39 +27,27 @@ pub(in crate::convert) fn read_numeric_raw<'js, 'a>(
             "{path}.raw: invalid numeric spelling or conflicts with value"
         )));
     }
-    Ok((None, NumberBase::Decimal))
+    Ok(None)
 }
 
-pub(in crate::convert) fn parse_numeric_spelling(raw: &str) -> Option<(f64, NumberBase)> {
-    let (digits, radix, base) = match raw.as_bytes() {
-        [b'0', b'b' | b'B', ..] => (&raw[2..], 2, NumberBase::Binary),
-        [b'0', b'o' | b'O', ..] => (&raw[2..], 8, NumberBase::Octal),
-        [b'0', b'x' | b'X', ..] => (&raw[2..], 16, NumberBase::Hex),
+pub(in crate::convert) fn parse_numeric_spelling(raw: &str) -> Option<f64> {
+    let (digits, radix) = match raw.as_bytes() {
+        [b'0', b'b' | b'B', ..] => (&raw[2..], 2),
+        [b'0', b'o' | b'O', ..] => (&raw[2..], 8),
+        [b'0', b'x' | b'X', ..] => (&raw[2..], 16),
         [b'0', rest @ ..] if !rest.is_empty() && rest.iter().all(|b| matches!(b, b'0'..=b'7')) => {
-            (&raw[1..], 8, NumberBase::Octal)
+            (&raw[1..], 8)
         }
-        _ => (raw, 10, NumberBase::Decimal),
+        _ => (raw, 10),
     };
     let clean = strip_digit_separators(digits, radix)?;
     if radix != 10 {
-        return Some((parse_radix_integer(&clean, radix)?, base));
+        return parse_radix_integer(&clean, radix);
     }
     if !matches!(clean.as_bytes().first(), Some(b'0'..=b'9' | b'.')) {
         return None;
     }
-    let value: f64 = clean.parse().ok()?;
-    let base = if clean.contains(['e', 'E']) {
-        if value.fract() == 0.0 {
-            NumberBase::Decimal
-        } else {
-            NumberBase::Float
-        }
-    } else if clean.contains('.') {
-        NumberBase::Float
-    } else {
-        NumberBase::Decimal
-    };
-    Some((value, base))
+    clean.parse().ok()
 }
 
 pub(in crate::convert) fn strip_digit_separators(
@@ -129,12 +117,11 @@ pub(in crate::convert) fn read_literal<'js, 'a>(
                 "{path}.bigint: expected decimal digits"
             )));
         }
-        let (raw, base) = read_bigint_raw(obj, span, &decimal, builder, positions, path)?;
+        let raw = read_bigint_raw(obj, span, &decimal, builder, positions, path)?;
         return Ok(Expression::new_big_int_literal(
             span,
             Str::from_str_in(canonical_bigint_decimal(&decimal), builder),
             raw,
-            base,
             builder,
         ));
     }
@@ -199,10 +186,8 @@ pub(in crate::convert) fn read_literal<'js, 'a>(
         )),
         ValueType::Number => {
             let value = unsafe { value.cast()? };
-            let (raw, base) = read_numeric_raw(obj, span, value, builder, positions, path)?;
-            Ok(Expression::new_numeric_literal(
-                span, value, raw, base, builder,
-            ))
+            let raw = read_numeric_raw(obj, span, value, builder, positions, path)?;
+            Ok(Expression::new_numeric_literal(span, value, raw, builder))
         }
         ValueType::String => {
             let text: Utf16String = unsafe { value.cast()? };

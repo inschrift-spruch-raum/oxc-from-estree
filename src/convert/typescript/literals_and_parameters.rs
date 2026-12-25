@@ -34,7 +34,7 @@ pub(in crate::convert) fn read_ts_literal_type<'js, 'a>(
                     "{argument_path}.bigint: expected decimal digits"
                 )));
             }
-            let (raw, base) = read_bigint_raw(
+            let raw = read_bigint_raw(
                 &argument_obj,
                 argument_span,
                 &decimal,
@@ -46,7 +46,6 @@ pub(in crate::convert) fn read_ts_literal_type<'js, 'a>(
                 argument_span,
                 Str::from_str_in(canonical_bigint_decimal(&decimal), builder),
                 raw,
-                base,
                 builder,
             )
         } else {
@@ -57,7 +56,7 @@ pub(in crate::convert) fn read_ts_literal_type<'js, 'a>(
                 )));
             }
             let value = unsafe { raw_value.cast()? };
-            let (raw, base) = read_numeric_raw(
+            let raw = read_numeric_raw(
                 &argument_obj,
                 argument_span,
                 value,
@@ -65,7 +64,7 @@ pub(in crate::convert) fn read_ts_literal_type<'js, 'a>(
                 positions,
                 &argument_path,
             )?;
-            Expression::new_numeric_literal(argument_span, value, raw, base, builder)
+            Expression::new_numeric_literal(argument_span, value, raw, builder)
         };
         return Ok(TSType::new_ts_literal_type(
             span,
@@ -84,12 +83,11 @@ pub(in crate::convert) fn read_ts_literal_type<'js, 'a>(
                 "{path}.bigint: expected decimal digits"
             )));
         }
-        let (raw, base) = read_bigint_raw(&obj, span, &decimal, builder, positions, path)?;
+        let raw = read_bigint_raw(&obj, span, &decimal, builder, positions, path)?;
         let literal = TSLiteral::new_big_int_literal(
             span,
             Str::from_str_in(canonical_bigint_decimal(&decimal), builder),
             raw,
-            base,
             builder,
         );
         return Ok(TSType::new_ts_literal_type(span, literal, builder));
@@ -104,10 +102,10 @@ pub(in crate::convert) fn read_ts_literal_type<'js, 'a>(
         )),
         ValueType::Number => {
             let value = unsafe { raw_value.cast()? };
-            let (raw, base) = read_numeric_raw(&obj, span, value, builder, positions, path)?;
+            let raw = read_numeric_raw(&obj, span, value, builder, positions, path)?;
             Ok(TSType::new_ts_literal_type(
                 span,
-                TSLiteral::new_numeric_literal(span, value, raw, base, builder),
+                TSLiteral::new_numeric_literal(span, value, raw, builder),
                 builder,
             ))
         }

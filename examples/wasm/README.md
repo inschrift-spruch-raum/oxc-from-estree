@@ -6,6 +6,8 @@ This standalone example runs the full `oxc-parser` → `oxc-from-estree` → `ox
 - This project is compiled to `wasm32-wasip1` by napi-rs. The generated browser loader uses emnapi to expose the existing N-API converter.
 - Vite bundles the two WASM modules and serves the page.
 
+The parser, its WASI binding, and the converter's Rust Oxc crates all use Oxc 0.164.0.
+
 ## Run
 
 Install the Rust target once, then from this directory run:

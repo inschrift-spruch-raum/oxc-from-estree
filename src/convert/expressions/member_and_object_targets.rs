@@ -152,7 +152,6 @@ pub(in crate::convert) fn read_object_assignment_target<'js, 'a>(
                 property_span,
                 key,
                 binding,
-                computed,
                 builder,
             ),
         );

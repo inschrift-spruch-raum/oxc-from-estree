@@ -14,6 +14,7 @@ pub(in crate::convert) fn read_array_expression<'js, 'a>(
         )));
     }
     let mut out = ArenaVec::new_in(builder);
+    let mut element_spans = Vec::new();
     for index in 0..elements.len() {
         let element_path = format!("{path}.elements[{index}]");
         if !elements.has_element(index)? {
@@ -25,6 +26,7 @@ pub(in crate::convert) fn read_array_expression<'js, 'a>(
             .get(index)?
             .ok_or_else(|| napi::Error::from_reason(format!("{element_path}: missing element")))?;
         if value.get_type()? == ValueType::Null {
+            element_spans.push(None);
             out.push(ArrayExpressionElement::new_elision(Span::empty(0), builder));
             continue;
         }
@@ -64,7 +66,20 @@ pub(in crate::convert) fn read_array_expression<'js, 'a>(
             }
         })();
         context.leave();
-        out.push(result?);
+        let element = result?;
+        element_spans.push(Some(element.span()));
+        out.push(element);
+    }
+    if element_spans.iter().any(Option::is_none) {
+        if let Some(positions) = positions {
+            for (index, elision_span) in
+                positions.array_elision_spans(span, &element_spans, path)?
+            {
+                if let ArrayExpressionElement::Elision(elision) = &mut out[index] {
+                    elision.span = elision_span;
+                }
+            }
+        }
     }
     Ok(Expression::new_array_expression(span, out, builder))
 }
@@ -102,11 +117,8 @@ pub(in crate::convert) fn read_property_key<'js, 'a>(
                     }
                     ValueType::Number => {
                         let value = unsafe { value.cast()? };
-                        let (raw, base) =
-                            read_numeric_raw(&obj, span, value, builder, positions, path)?;
-                        Ok(PropertyKey::new_numeric_literal(
-                            span, value, raw, base, builder,
-                        ))
+                        let raw = read_numeric_raw(&obj, span, value, builder, positions, path)?;
+                        Ok(PropertyKey::new_numeric_literal(span, value, raw, builder))
                     }
                     ValueType::Boolean => Ok(PropertyKey::new_boolean_literal(
                         span,
@@ -176,19 +188,21 @@ pub(in crate::convert) fn read_object_expression<'js, 'a>(
                     "{item_path}.type: expected Property or SpreadElement"
                 )));
             }
-            let kind = match read_required_string(&property_obj, "kind", &item_path)?.as_str() {
-                "init" => PropertyKind::Init,
-                "get" => PropertyKind::Get,
-                "set" => PropertyKind::Set,
+            let computed = property_obj.get::<bool>("computed")?.unwrap_or(false);
+            let method = property_obj.get::<bool>("method")?.unwrap_or(false);
+            let shorthand = property_obj.get::<bool>("shorthand")?.unwrap_or(false);
+            let property_kind = read_required_string(&property_obj, "kind", &item_path)?;
+            let method_kind = match property_kind.as_str() {
+                "init" if method => Some(ObjectMethodKind::Method),
+                "init" => None,
+                "get" => Some(ObjectMethodKind::Get),
+                "set" => Some(ObjectMethodKind::Set),
                 other => {
                     return Err(napi::Error::from_reason(format!(
                         "{item_path}.kind: unsupported property kind `{other}`"
                     )));
                 }
             };
-            let computed = property_obj.get::<bool>("computed")?.unwrap_or(false);
-            let method = property_obj.get::<bool>("method")?.unwrap_or(false);
-            let shorthand = property_obj.get::<bool>("shorthand")?.unwrap_or(false);
             let key_value: Unknown<'js> = property_obj.get_named_property("key")?;
             let key_path = format!("{item_path}.key");
             let key = if computed {
@@ -222,16 +236,28 @@ pub(in crate::convert) fn read_object_expression<'js, 'a>(
                 depth,
                 &item_path,
             )?;
-            Ok(ObjectPropertyKind::new_object_property(
-                property_span,
-                kind,
-                key,
-                value_expr,
-                method,
-                shorthand,
-                computed,
-                builder,
-            ))
+            if let Some(method_kind) = method_kind {
+                let Expression::FunctionExpression(function) = value_expr else {
+                    return Err(napi::Error::from_reason(format!(
+                        "{item_path}.value: expected FunctionExpression"
+                    )));
+                };
+                Ok(ObjectPropertyKind::new_method_property(
+                    property_span,
+                    method_kind,
+                    key,
+                    function,
+                    builder,
+                ))
+            } else {
+                Ok(ObjectPropertyKind::new_object_property(
+                    property_span,
+                    key,
+                    value_expr,
+                    shorthand,
+                    builder,
+                ))
+            }
         })();
         context.leave();
         out.push(result?);

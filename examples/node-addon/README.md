@@ -1,6 +1,6 @@
 # Node.js addon example
 
-This standalone example parses JavaScript with `oxc-parser` 0.156.0, passes the
+This standalone example parses JavaScript with `oxc-parser` 0.164.0, passes the
 resulting Oxc `Program` object to `oxc-from-estree` through napi-rs, and prints
 code generated from the resulting Oxc AST.
 

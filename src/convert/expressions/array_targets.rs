@@ -15,6 +15,7 @@ pub(in crate::convert) fn read_array_assignment_target<'js, 'a>(
         )));
     }
     let mut elements = ArenaVec::new_in(builder);
+    let mut element_spans = Vec::new();
     let mut rest = None;
     for index in 0..items.len() {
         let item_path = format!("{path}.elements[{index}]");
@@ -27,7 +28,11 @@ pub(in crate::convert) fn read_array_assignment_target<'js, 'a>(
             .get(index)?
             .ok_or_else(|| napi::Error::from_reason(format!("{item_path}: missing element")))?;
         if value.get_type()? == ValueType::Null {
-            elements.push(None);
+            element_spans.push(None);
+            elements.push(ArrayAssignmentTargetElement::new_elision(
+                Span::empty(0),
+                builder,
+            ));
             continue;
         }
         let item = cast_object(value, &item_path)?;
@@ -48,6 +53,7 @@ pub(in crate::convert) fn read_array_assignment_target<'js, 'a>(
                 depth + 1,
                 &format!("{item_path}.argument"),
             )?;
+            element_spans.push(Some(rspan));
             rest = Some(AssignmentTargetRest::boxed(rspan, target, builder));
             continue;
         }
@@ -88,7 +94,19 @@ pub(in crate::convert) fn read_array_assignment_target<'js, 'a>(
                 &item_path,
             )?)
         };
-        elements.push(Some(target));
+        element_spans.push(Some(target.span()));
+        elements.push(ArrayAssignmentTargetElement::from(target));
+    }
+    if element_spans.iter().any(Option::is_none) {
+        if let Some(positions) = positions {
+            for (index, elision_span) in
+                positions.array_elision_spans(span, &element_spans, path)?
+            {
+                if let ArrayAssignmentTargetElement::Elision(elision) = &mut elements[index] {
+                    elision.span = elision_span;
+                }
+            }
+        }
     }
     Ok(AssignmentTarget::new_array_assignment_target(
         span, elements, rest, builder,

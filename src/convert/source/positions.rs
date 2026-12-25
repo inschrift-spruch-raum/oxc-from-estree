@@ -37,6 +37,114 @@ impl<'source> Positions<'source> {
                 ))
             })
     }
+
+    pub(in crate::convert) fn array_elision_spans(
+        &self, array_span: Span, element_spans: &[Option<Span>], path: &str,
+    ) -> napi::Result<Vec<(usize, Span)>> {
+        let error = || {
+            napi::Error::from_reason(format!(
+                "{path}: could not locate array elision comma in sourceText"
+            ))
+        };
+        let source = self.source.as_bytes();
+        let array_start = array_span.start as usize;
+        let array_end = array_span.end as usize;
+        if array_start >= array_end || array_end > source.len() || source[array_start] != b'[' {
+            return Err(error());
+        }
+
+        let mut comma_offsets = Vec::new();
+        let mut cursor = array_start + 1;
+        for element_span in element_spans.iter().flatten() {
+            let element_start = element_span.start as usize;
+            let element_end = element_span.end as usize;
+            if element_start < cursor
+                || element_start > array_end
+                || element_end < element_start
+                || element_end > array_end
+                || scan_array_gap(
+                    &self.source,
+                    cursor,
+                    element_start,
+                    false,
+                    &mut comma_offsets,
+                )
+                .is_none()
+            {
+                return Err(error());
+            }
+            cursor = element_end;
+        }
+        let closing_bracket =
+            scan_array_gap(&self.source, cursor, array_end, true, &mut comma_offsets)
+                .ok_or_else(error)?;
+        if closing_bracket >= array_end || source[closing_bracket] != b']' {
+            return Err(error());
+        }
+
+        let mut spans = Vec::new();
+        for (index, element_span) in element_spans.iter().enumerate() {
+            if element_span.is_none() {
+                let comma_start = *comma_offsets.get(index).ok_or_else(error)?;
+                let comma_end = comma_start.checked_add(1).ok_or_else(error)?;
+                spans.push((index, Span::new(comma_start, comma_end)));
+            }
+        }
+        Ok(spans)
+    }
+}
+
+fn scan_array_gap(
+    source: &str, mut offset: usize, end: usize, allow_closing_bracket: bool,
+    comma_offsets: &mut Vec<u32>,
+) -> Option<usize> {
+    while offset < end {
+        let rest = source.get(offset..end)?;
+        if rest.starts_with("//") {
+            offset = skip_js_line_comment(source, offset + 2, end)?;
+            continue;
+        }
+        if rest.starts_with("<!--") {
+            offset = skip_js_line_comment(source, offset + 4, end)?;
+            continue;
+        }
+        if rest.starts_with("-->") {
+            offset = skip_js_line_comment(source, offset + 3, end)?;
+            continue;
+        }
+        if rest.starts_with("/*") {
+            let comment_start = offset + 2;
+            let comment_end = source.get(comment_start..end)?.find("*/")?;
+            offset = comment_start + comment_end + 2;
+            continue;
+        }
+
+        let ch = rest.chars().next()?;
+        if ch.is_whitespace() || ch == '\u{feff}' {
+            offset += ch.len_utf8();
+            continue;
+        }
+        match ch {
+            ',' => {
+                comma_offsets.push(u32::try_from(offset).ok()?);
+                offset += 1;
+            }
+            ']' if allow_closing_bracket => return Some(offset),
+            _ => return None,
+        }
+    }
+    Some(end)
+}
+
+fn skip_js_line_comment(source: &str, mut offset: usize, end: usize) -> Option<usize> {
+    while offset < end {
+        let ch = source.get(offset..end)?.chars().next()?;
+        offset += ch.len_utf8();
+        if matches!(ch, '\r' | '\n' | '\u{2028}' | '\u{2029}') {
+            break;
+        }
+    }
+    Some(offset)
 }
 
 pub(in crate::convert) fn read_span(

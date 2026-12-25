@@ -3,7 +3,7 @@ use super::prelude::*;
 #[allow(unused_imports)]
 use super::*;
 
-/// Convert the ESTree `Program` object from Oxc 0.156.0 into an arena-allocated Oxc AST.
+/// Convert the ESTree `Program` object from Oxc 0.164.0 into an arena-allocated Oxc AST.
 ///
 /// The returned AST borrows only from `arena`; JavaScript handles are used during this
 /// synchronous call and never escape it.
@@ -74,7 +74,9 @@ pub fn from_estree<'js, 'a>(
         operand_ends: HashSet::new(),
         infix_boundaries: Vec::new(),
     };
-    let builder = AstBuilder::new(arena);
+    // `Program::new` reserves `NodeId::ROOT`; this fresh counter assigns unique IDs
+    // to its children and is copied into `Program::next_node_id` at construction.
+    let builder = AstBuilder::new_fresh(arena);
     let span = read_span(&program, "$", positions)?;
     let source_type = read_source_type(&program, options.source_type)?;
     let (hashbang, hashbang_offsets) = read_hashbang(&program, &builder, positions)?

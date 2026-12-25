@@ -1,6 +1,6 @@
 # oxc-from-estree
 
-将 `oxc-parser` 0.156.0 生成的 ESTree `Program` 对象转换为同版 Rust Oxc AST。Rust 同步读取 Node-API 对象句柄，直接在调用方的 arena 中构造 `oxc_ast::ast::Program`。转换器集中在 [`src/lib.rs`](src/lib.rs)。
+将 `oxc-parser` 0.164.0 生成的 ESTree `Program` 对象转换为同版 Rust Oxc AST。Rust 同步读取 Node-API 对象句柄，直接在调用方的 arena 中构造 `oxc_ast::ast::Program`。转换器集中在 [`src/lib.rs`](src/lib.rs)。
 
 ## Node.js 示例
 
@@ -52,7 +52,7 @@ if (errors.length > 0) throw new Error(errors[0].message);
 console.log(addon.generate(program, comments, sourceText));
 ```
 
-`oxc-parser`、`oxc_allocator`、`oxc_ast` 和 `oxc_codegen` 应使用匹配的 Oxc 版本。示例使用 Oxc 0.156.0。
+`oxc-parser`、`oxc_allocator`、`oxc_ast` 和 `oxc_codegen` 应使用匹配的 Oxc 版本。示例使用 Oxc 0.164.0。
 
 ## 浏览器 WASM 示例
 
@@ -76,8 +76,8 @@ npm run dev
 
 ## 输入契约
 
-- 输入以 Oxc 0.156.0 公共解析器默认路径生成的对象字段为准。JS 对象只在同步调用中读取，返回的 AST 借用 Rust arena。
+- 输入以 Oxc 0.164.0 公共解析器默认路径生成的对象字段为准。JS 对象只在同步调用中读取，返回的 AST 借用 Rust arena。
 - `Options::source_type` 提供原来的 JS、JSX、TS、TSX 或声明文件标志。默认 JS 模式从根节点 `sourceType` 取模块类型。其他语言可用 `SourceType::tsx().with_unambiguous(true)` 等组合。传入显式模块类型时，须与根节点一致。
 - 节点位置使用 UTF-16 `start` 和 `end`。若启用了 `range`，两个位置字段须与它一致。提供原始 `sourceText` 时转换为 UTF-8 字节 span，省略源码时使用空 span。普通注释需要源码，hashbang 从 `Program.hashbang` 读取。
 - 大整数使用 Oxc 的十进制 `bigint` 字段，正则表达式使用 `regex.pattern` 和 `regex.flags`。字符串字面量保留孤立代理项。
-- 无效字段返回 `napi::Error` 并指出字段或对象路径。`Options` 默认限制递归深度为 512、节点数为 1,000,000。最低 Rust 版本为 1.97，napi-rs 版本为 3.17.0。`oxc-parser` 0.156.0 支持 Node.js 20.19 以上的 20.x 和 22.12 以上的版本。
+- 无效字段返回 `napi::Error` 并指出字段或对象路径。`Options` 默认限制递归深度为 512、节点数为 1,000,000。最低 Rust 版本为 1.98，napi-rs 版本为 3.17.0。`oxc-parser` 0.164.0 支持 Node.js 20.19 以上的 20.x 和 22.12 以上的版本。

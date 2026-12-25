@@ -117,6 +117,7 @@ pub(in crate::convert) fn read_comments<'js, 'a>(
                 "{path}: comment delimiters do not match sourceText"
             )));
         }
+        // Comments carry an optional owning NodeId; `Comment::new` leaves it unset.
         let comment = Comment::new(span.start, span.end, kind);
         let value: Unknown<'js> = obj.get_named_property("value")?;
         if value.get_type()? != ValueType::Undefined {

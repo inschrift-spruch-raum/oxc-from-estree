@@ -149,51 +149,55 @@ pub(in crate::convert) fn read_jsx_raw<'js, 'a>(
 pub(in crate::convert) fn read_bigint_raw<'js, 'a>(
     obj: &Object<'js>, span: Span, decimal: &str, builder: &AstBuilder<'a>,
     positions: Option<&Positions>, path: &str,
-) -> napi::Result<(Option<Str<'a>>, BigintBase)> {
+) -> napi::Result<Option<Str<'a>>> {
     let explicit = obj.get::<String>("raw")?;
     let source = positions
         .and_then(|positions| positions.source.get(span.start as usize..span.end as usize));
     if let Some(raw) = explicit.as_deref().or(source)
-        && let Some(base) = bigint_spelling_base(raw, decimal)
+        && bigint_spelling_matches(raw, decimal)
     {
-        return Ok((Some(Str::from_str_in(raw, builder)), base));
+        return Ok(Some(Str::from_str_in(raw, builder)));
     }
     if explicit.is_some() {
         return Err(napi::Error::from_reason(format!(
             "{path}.raw: invalid BigInt spelling or conflicts with bigint"
         )));
     }
-    Ok((None, BigintBase::Decimal))
+    Ok(None)
 }
 
-pub(in crate::convert) fn bigint_spelling_base(raw: &str, decimal: &str) -> Option<BigintBase> {
-    let raw = raw.strip_suffix('n')?;
-    let (digits, radix, base) = match raw.as_bytes() {
-        [b'0', b'b' | b'B', ..] => (&raw[2..], 2, BigintBase::Binary),
-        [b'0', b'o' | b'O', ..] => (&raw[2..], 8, BigintBase::Octal),
-        [b'0', b'x' | b'X', ..] => (&raw[2..], 16, BigintBase::Hex),
-        _ => (raw, 10, BigintBase::Decimal),
+pub(in crate::convert) fn bigint_spelling_matches(raw: &str, decimal: &str) -> bool {
+    let Some(raw) = raw.strip_suffix('n') else {
+        return false;
     };
-    let digits = strip_digit_separators(digits, radix)?;
+    let (digits, radix) = match raw.as_bytes() {
+        [b'0', b'b' | b'B', ..] => (&raw[2..], 2),
+        [b'0', b'o' | b'O', ..] => (&raw[2..], 8),
+        [b'0', b'x' | b'X', ..] => (&raw[2..], 16),
+        _ => (raw, 10),
+    };
+    let Some(digits) = strip_digit_separators(digits, radix) else {
+        return false;
+    };
     if digits.is_empty() || !digits.chars().all(|ch| ch.is_digit(radix)) {
-        return None;
+        return false;
     }
     let expected = canonical_bigint_decimal(decimal);
     if radix == 10 {
-        if digits.len() > 1 && digits.starts_with('0') {
-            return None;
-        }
-        return (digits == expected).then_some(base);
+        return !(digits.len() > 1 && digits.starts_with('0')) && digits == expected;
     }
     let digits = digits.trim_start_matches('0');
     // Every four base-2 or higher digits require at least one decimal digit.
     if digits.len().saturating_sub(1) / 4 > expected.len() {
-        return None;
+        return false;
     }
     const LIMB_BASE: u64 = 1_000_000_000;
     let mut limbs = vec![0_u64];
     for digit in digits.chars() {
-        let mut carry = u64::from(digit.to_digit(radix)?);
+        let Some(digit) = digit.to_digit(radix) else {
+            return false;
+        };
+        let mut carry = u64::from(digit);
         for limb in &mut limbs {
             let expanded = *limb * u64::from(radix) + carry;
             *limb = expanded % LIMB_BASE;
@@ -210,10 +214,10 @@ pub(in crate::convert) fn bigint_spelling_base(raw: &str, decimal: &str) -> Opti
             .iter()
             .fold(0_u64, |value, digit| value * 10 + u64::from(digit - b'0'));
         if value != limb {
-            return None;
+            return false;
         }
     }
-    expected_limbs.next().is_none().then_some(base)
+    expected_limbs.next().is_none()
 }
 
 pub(in crate::convert) fn canonical_bigint_decimal(decimal: &str) -> &str {
